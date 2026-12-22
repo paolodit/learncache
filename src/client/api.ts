@@ -1,4 +1,4 @@
-import type { CreateItemResponse, ItemDetail, ItemStatus, ItemSummary, SetupStatus, SourceType } from "../shared/types.js";
+import type { CreateItemResponse, ItemDetail, ItemPage, ItemStatus, SetupStatus, SourceType } from "../shared/types.js";
 
 export interface AppConfig {
   appPublicUrl: string;
@@ -14,6 +14,7 @@ export interface AppUser {
 }
 
 export interface ItemFilters {
+  page: number;
   query: string;
   status: ItemStatus | "all";
   source: SourceType | "all";
@@ -76,14 +77,13 @@ export async function logout(): Promise<void> {
   });
 }
 
-export async function listItems(filters: ItemFilters): Promise<ItemSummary[]> {
-  const params = new URLSearchParams();
+export async function listItems(filters: ItemFilters, signal: AbortSignal): Promise<ItemPage> {
+  const params = new URLSearchParams({ page: String(filters.page), pageSize: "25" });
   if (filters.query.trim()) params.set("query", filters.query.trim());
   if (filters.status !== "all") params.set("status", filters.status);
   if (filters.source !== "all") params.set("source", filters.source);
 
-  const result = await request<{ items: ItemSummary[] }>(`/api/items?${params}`);
-  return result.items;
+  return request<ItemPage>(`/api/items?${params}`, { signal });
 }
 
 export async function createItem(url: string): Promise<CreateItemResponse> {

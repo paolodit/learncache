@@ -1,5 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { LogOut, Settings } from "lucide-react";
 import App from "./App.js";
 import { getAppConfig, getMe, loginWithPassword, logout, type AppConfig, type AppUser } from "./api.js";
 import SetupPage from "./SetupPage.js";
@@ -54,24 +55,24 @@ function Root() {
 
   const isSetupPage = window.location.pathname.replace(/\/+$/, "") === "/setup";
 
-  return (
-    <>
-      {config.authEnabled && (
-        <div className="user-menu">
-          <a href={isSetupPage ? "/" : "/setup"}>{isSetupPage ? "Inbox" : "Setup"}</a>
-          <button
-            type="button"
-            onClick={() => {
-              void logout().finally(() => setUser(null));
-            }}
-          >
-            Sign out
-          </button>
-        </div>
+  const userMenu = config.authEnabled && (
+    <nav className="user-menu" aria-label="Account">
+      {isSetupPage ? (
+        <a href="/">Inbox</a>
+      ) : (
+        <>
+          <strong>LearnCache</strong>
+          <a href="/setup"><Settings aria-hidden="true" /> Setup</a>
+        </>
       )}
-      {isSetupPage ? <SetupPage /> : <App authEnabled={config.authEnabled} />}
-    </>
+      <button type="button" onClick={() => void logout().finally(() => setUser(null))}>
+        <LogOut aria-hidden="true" /> Sign out
+      </button>
+    </nav>
   );
+
+  if (isSetupPage) return <>{userMenu}<SetupPage /></>;
+  return <App authEnabled={config.authEnabled} userMenu={userMenu} />;
 }
 
 function PasswordAuthScreen({ onSignedIn }: { onSignedIn: (user: AppUser) => void }) {

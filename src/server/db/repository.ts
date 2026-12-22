@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type {
   ItemDetail,
+  ItemPage,
   ItemStatus,
   ItemSummary,
   JobStatus,
@@ -14,7 +15,7 @@ import type {
   TranscriptSegment,
   TranscriptSource
 } from "../../shared/types.js";
-import { buildFtsQuery } from "../lib/search.js";
+import { buildFtsQuery, transcriptHit } from "../lib/search.js";
 import { sqliteAll, sqliteGet, sqliteRun } from "./client.js";
 
 const MAX_LOGS_PER_ITEM = 100;
@@ -294,11 +295,13 @@ export function getItemDetail(itemId: string): ItemDetail | null {
 
 export interface ListItemsFilters {
   query?: string;
+  page?: number;
+  pageSize?: number;
   status?: ItemStatus | "all";
   source?: SourceType | "all";
 }
 
-export function listItems(filters: ListItemsFilters): ItemSummary[] {
+export function listItems(filters: ListItemsFilters): ItemPage {
   const whereParts: string[] = [];
   const params: unknown[] = [];
 
@@ -313,7 +316,7 @@ export function listItems(filters: ListItemsFilters): ItemSummary[] {
   }
 
   const ftsQuery = buildFtsQuery(filters.query ?? "");
-  let sql = "SELECT items.* FROM items";
+  let sql = "FROM items";
   if (ftsQuery) {
     sql += " JOIN item_search ON item_search.item_id = items.id";
     whereParts.push("item_search MATCH ?");
@@ -324,11 +327,21 @@ export function listItems(filters: ListItemsFilters): ItemSummary[] {
     sql += ` WHERE ${whereParts.join(" AND ")}`;
   }
 
-  sql += " ORDER BY items.updated_at DESC LIMIT 100";
-
-  const itemRows = sqliteAll<DbItemRow>(sql, params).map(mapDbItem);
-  const tagMap = tagsForItems(itemRows.map((item) => item.id));
-  return itemRows.map((item) => mapItem(item, tagMap.get(item.id) ?? []));
+  const total = sqliteGet<{ count: number }>(`SELECT COUNT(*) AS count ${sql}`, params)!.count;
+  const pageSize = filters.pageSize ?? 100;
+  const page = Math.max(1, Math.min(filters.page ?? 1, Math.ceil(total / pageSize)));
+  // FTS column 2 is the transcript. Only send a short plain-text passage, never the full transcript.
+  const snippet = ftsQuery ? ", snippet(item_search, 2, char(1), char(2), '', 14) AS passage" : "";
+  const rows = sqliteAll<DbItemRow & { passage?: string }>(
+    `SELECT items.*${snippet} ${sql} ORDER BY items.updated_at DESC, items.id DESC LIMIT ? OFFSET ?`,
+    [...params, pageSize, (page - 1) * pageSize]
+  );
+  const tagMap = tagsForItems(rows.map((row) => row.id));
+  const items = rows.map((row) => ({
+    ...mapItem(mapDbItem(row), tagMap.get(row.id) ?? []),
+    transcriptHit: transcriptHit(row.passage, filters.query ?? "")
+  }));
+  return { items, page, pageSize, total };
 }
 
 export function deleteItem(itemId: string): void {

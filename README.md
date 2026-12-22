@@ -26,6 +26,8 @@ Tools like Glasp are useful, but the free tier can be tight if you want private 
 - Fall back to OpenAI or local Whisper transcription for audio when configured.
 - Generate structured learning notes through OpenAI, OpenRouter, or Gemini.
 - Store everything in SQLite: items, transcripts, summaries, thumbnails, jobs, logs, and FTS search index.
+- Browse 25 items per page without losing your place in the reader. Library search and filters cover the whole archive, including older pages.
+- Click a matching transcript excerpt to jump to the passage, or use the magnifying glass beside **Copy transcript** to find text within one recording. Enter and Shift+Enter move between matches. Copy always includes the entire saved transcript.
 - Show a source card above every note with thumbnail, title, creator, duration, source links, status, and model/provider metadata.
 - Export Markdown, JSON, or ZIP with `notes.md`, `item.json`, and `assets/thumbnail.*`.
 - Run with no auth locally, or protect hosted installs with a built-in password login and extension API token.

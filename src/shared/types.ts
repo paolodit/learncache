@@ -54,6 +54,19 @@ export interface ItemSummary {
   tags: string[];
 }
 
+export interface TranscriptHit {
+  before: string;
+  match: string;
+  after: string;
+}
+
+export interface ItemPage {
+  items: Array<ItemSummary & { transcriptHit?: TranscriptHit }>;
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
 export interface TranscriptRecord {
   source: TranscriptSource;
   language: string | null;

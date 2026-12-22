@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import path from "node:path";
 import { z } from "zod";
-import type { ItemStatus, SourceType, TranscriptSegment } from "../../shared/types.js";
+import type { TranscriptSegment } from "../../shared/types.js";
 import { itemExportJson, renderItemExportMarkdown } from "../lib/markdown.js";
 import { normalizeCaptureUrl } from "../lib/url.js";
 import { createZip } from "../lib/zip.js";
@@ -45,6 +45,8 @@ const importTranscriptSchema = z.object({
 
 const listQuerySchema = z.object({
   query: z.string().optional(),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(100),
   status: z.enum(["all", "queued", "processing", "complete", "failed"]).optional(),
   source: z.enum(["all", "youtube", "podcast", "audio", "unknown"]).optional()
 });
@@ -123,15 +125,10 @@ export async function registerItemRoutes(app: FastifyInstance): Promise<void> {
     return { item: getItemDetail(item.id), duplicate: Boolean(existing), importedTranscript: true };
   });
 
-  app.get("/api/items", async (request) => {
-    const query = listQuerySchema.parse(request.query);
-    return {
-      items: listItems({
-        query: query.query,
-        status: query.status as ItemStatus | "all" | undefined,
-        source: query.source as SourceType | "all" | undefined
-      })
-    };
+  app.get("/api/items", async (request, reply) => {
+    const query = listQuerySchema.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "Invalid library filters or page." });
+    return listItems(query.data);
   });
 
   app.get("/api/items/:id", async (request, reply) => {
